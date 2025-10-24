@@ -22,6 +22,9 @@ NutriCart helps users make cost- and calorie-smart grocery choices by analyzing 
 
 ## Run Locally
 
+
+
+
 ### Backend
 ```bash
 cd server
@@ -29,11 +32,13 @@ python -m venv venv
 source venv/bin/activate  # Windows: venv\Scripts\activate
 pip install -r requirements.txt
 python app.py
-
-#frontend
+```
+### Frontend
+```bash
 cd client
 npm install
 npm run dev
+```
 
 
 
