@@ -1,0 +1,361 @@
+@import url('https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Sans:wght@300;400;500&display=swap');
+
+/* ─── Design Tokens ─────────────────────────────────────── */
+:root {
+  --blue-50:  #E6F4FB;
+  --blue-100: #B8DCEF;
+  --blue-300: #4DA8D4;
+  --blue-500: #1A7FA8;
+  --blue-700: #0D5570;
+  --blue-900: #062D3D;
+
+  --green-50:  #EAF5EC;
+  --green-200: #A8D9AE;
+  --green-500: #3A9E4F;
+  --green-700: #1E6B2E;
+
+  --cream:     #F7FAF5;
+  --white:     #FFFFFF;
+  --muted:     #6B8A8F;
+  --border:    #C8DDE3;
+  --shadow-sm: 0 2px 8px rgba(13, 85, 112, 0.07);
+  --shadow-md: 0 6px 24px rgba(13, 85, 112, 0.12);
+
+  --font-display: 'DM Serif Display', Georgia, serif;
+  --font-body:    'DM Sans', system-ui, sans-serif;
+
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 20px;
+  --radius-xl: 28px;
+
+  --transition: 0.18s ease;
+}
+
+/* ─── Page / Form Wrapper ────────────────────────────────── */
+body {
+  background: var(--cream);
+  font-family: var(--font-body);
+  color: var(--blue-900);
+  margin: 0;
+  padding: 2rem 1rem;
+  min-height: 100vh;
+}
+
+#page-title{
+    color: var(--blue-300);
+    margin-bottom: 50px;
+}
+
+#recipe-form {
+  max-width: 560px;
+  margin: 0 auto;
+  background: var(--white);
+  border-radius: var(--radius-xl);
+  padding: 2.5rem 2.5rem 3rem;
+  box-shadow: var(--shadow-md);
+  position: relative;
+  overflow: hidden;
+}
+
+/* decorative top bar */
+#recipe-form::before {
+  content: '';
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  height: 5px;
+  background: linear-gradient(90deg, var(--blue-500), var(--green-500));
+  border-radius: var(--radius-xl) var(--radius-xl) 0 0;
+}
+
+/* ─── Form Heading ───────────────────────────────────────── */
+#recipe-form > legend,
+#recipe-form > h2 {
+  font-family: var(--font-display);
+  font-size: 2rem;
+  color: var(--blue-700);
+  margin: 0 0 2rem;
+  letter-spacing: -0.02em;
+}
+
+/* ─── Labels ─────────────────────────────────────────────── */
+label {
+  display: block;
+  font-size: 0.72rem;
+  font-weight: 500;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin-bottom: 0.45rem;
+}
+
+/* ─── Recipe Name Input ──────────────────────────────────── */
+#recipe-name {
+  width: 100%;
+  font-family: var(--font-display);
+  font-size: 1.25rem;
+  color: var(--blue-900);
+  background: var(--blue-50);
+  border: 1.5px solid transparent;
+  border-radius: var(--radius-md);
+  padding: 0.75rem 1rem;
+  box-sizing: border-box;
+  outline: none;
+  transition: border-color var(--transition), box-shadow var(--transition);
+  margin-bottom: 2rem;
+}
+
+#recipe-name::placeholder {
+  color: var(--blue-300);
+  font-style: italic;
+}
+
+#recipe-name:focus {
+  border-color: var(--blue-300);
+  box-shadow: 0 0 0 4px rgba(77, 168, 212, 0.15);
+  background: var(--white);
+}
+
+/* ─── Ingredient Rows ────────────────────────────────────── */
+.ingredient-row {
+  display: grid;
+  grid-template-columns: 1fr 80px auto auto;
+  gap: 10px;
+  align-items: center;
+  margin-bottom: 12px;
+  animation: slideIn 0.22s ease both;
+}
+
+@keyframes slideIn {
+  from { opacity: 0; transform: translateY(-8px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+/* ─── Text Inputs (name + quantity) ─────────────────────── */
+.ingredient-name-input,
+.ingredient-quantity-input {
+  font-family: var(--font-body);
+  font-size: 0.95rem;
+  font-weight: 300;
+  color: var(--blue-900);
+  background: var(--blue-50);
+  border: 1.5px solid transparent;
+  border-radius: var(--radius-sm);
+  padding: 0.6rem 0.85rem;
+  outline: none;
+  width: 100%;
+  box-sizing: border-box;
+  transition: border-color var(--transition), box-shadow var(--transition), background var(--transition);
+}
+
+.ingredient-name-input::placeholder,
+.ingredient-quantity-input::placeholder {
+  color: var(--blue-300);
+}
+
+.ingredient-name-input:focus,
+.ingredient-quantity-input:focus {
+  border-color: var(--blue-300);
+  box-shadow: 0 0 0 3px rgba(77, 168, 212, 0.15);
+  background: var(--white);
+}
+
+/* hide number input spinners */
+.ingredient-quantity-input::-webkit-outer-spin-button,
+.ingredient-quantity-input::-webkit-inner-spin-button { -webkit-appearance: none; }
+.ingredient-quantity-input[type=number] { -moz-appearance: textfield; }
+
+/* ─── Unit Trigger Button ────────────────────────────────── */
+.unit-trigger {
+  font-family: var(--font-body);
+  font-size: 0.85rem;
+  font-weight: 500;
+  color: var(--blue-700);
+  background: var(--blue-50);
+  border: 1.5px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 0.6rem 0.75rem;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background var(--transition), border-color var(--transition), color var(--transition);
+  min-width: 72px;
+  text-align: center;
+}
+
+.unit-trigger:hover {
+  background: var(--blue-100);
+  border-color: var(--blue-300);
+  color: var(--blue-700);
+}
+
+.unit-trigger:active {
+  background: var(--blue-300);
+  color: var(--white);
+}
+
+/* when a unit has been selected, show it with a green tint */
+.unit-trigger.has-value {
+  background: var(--green-50);
+  border-color: var(--green-200);
+  color: var(--green-700);
+}
+
+/* ─── Remove Button ──────────────────────────────────────── */
+.remove-btn {
+  background: none;
+  border: none;
+  font-family: var(--font-body);
+  font-size: 0.8rem;
+  color: var(--muted);
+  cursor: pointer;
+  padding: 0.4rem 0.5rem;
+  border-radius: var(--radius-sm);
+  transition: color var(--transition), background var(--transition);
+  line-height: 1;
+}
+
+.remove-btn:hover {
+  color: #C0392B;
+  background: #FEF0EE;
+}
+
+/* ─── Add Ingredient Button ──────────────────────────────── */
+.add-ingredient-btn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--font-body);
+  font-size: 0.9rem;
+  font-weight: 500;
+  color: var(--blue-500);
+  background: none;
+  border: 1.5px dashed var(--border);
+  border-radius: var(--radius-md);
+  padding: 0.65rem 1.1rem;
+  cursor: pointer;
+  width: 100%;
+  margin-top: 4px;
+  transition: border-color var(--transition), color var(--transition), background var(--transition);
+}
+
+.add-ingredient-btn:hover {
+  border-color: var(--blue-300);
+  color: var(--blue-700);
+  background: var(--blue-50);
+}
+
+.add-ingredient-btn::before {
+  content: '+';
+  font-size: 1.2rem;
+  line-height: 1;
+  font-weight: 300;
+}
+
+/* ─── Submit Button ──────────────────────────────────────── */
+.submit-btn {
+  display: block;
+  width: 100%;
+  font-family: var(--font-body);
+  font-size: 1rem;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  color: var(--white);
+  background: linear-gradient(135deg, var(--blue-500), var(--blue-700));
+  border: none;
+  border-radius: var(--radius-md);
+  padding: 0.9rem 1.5rem;
+  cursor: pointer;
+  margin-top: 2rem;
+  transition: opacity var(--transition), transform var(--transition), box-shadow var(--transition);
+  box-shadow: 0 4px 14px rgba(26, 127, 168, 0.35);
+}
+
+.submit-btn:hover {
+  opacity: 0.92;
+  box-shadow: 0 6px 20px rgba(26, 127, 168, 0.45);
+  transform: translateY(-1px);
+}
+
+.submit-btn:active {
+  transform: translateY(0);
+  box-shadow: var(--shadow-sm);
+}
+
+/* ─── Ingredients Section Label ─────────────────────────── */
+.ingredients-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 1rem;
+}
+
+.ingredients-label::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--border);
+}
+
+/* ─── Column Headers ─────────────────────────────────────── */
+.ingredient-col-headers {
+  display: grid;
+  grid-template-columns: 1fr 80px auto auto;
+  gap: 10px;
+  margin-bottom: 6px;
+  padding: 0 2px;
+}
+
+.ingredient-col-headers span {
+  font-size: 0.68rem;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+/* ─── Dropdown (portal, lives in body) ───────────────────── */
+.dropdown-list {
+  font-family: var(--font-body);
+  font-size: 0.9rem;
+  background: var(--white);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 6px;
+  margin: 0;
+  list-style: none;
+  box-shadow: var(--shadow-md);
+  animation: dropIn 0.15s ease both;
+  max-height: 220px;
+  overflow-y: auto;
+}
+
+@keyframes dropIn {
+  from { opacity: 0; transform: translateY(-6px) scale(0.98); }
+  to   { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.dropdown-list li {
+  padding: 8px 12px;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  color: var(--blue-700);
+  font-weight: 400;
+  transition: background var(--transition), color var(--transition);
+}
+
+.dropdown-list li:hover {
+  background: var(--blue-50);
+  color: var(--blue-900);
+}
+
+.dropdown-list li:active {
+  background: var(--blue-100);
+}
+
+/* subtle scrollbar for dropdown */
+.dropdown-list::-webkit-scrollbar { width: 4px; }
+.dropdown-list::-webkit-scrollbar-track { background: transparent; }
+.dropdown-list::-webkit-scrollbar-thumb {
+  background: var(--border);
+  border-radius: 2px;
+}
