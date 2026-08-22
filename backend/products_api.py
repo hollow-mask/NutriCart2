@@ -9,7 +9,12 @@ import hnswlib
 import numpy as np
 from rapidfuzz import fuzz
 import math
-from Productfilter import IMPORTANT_TOKENS, INGREDIENT_CONVERSIONS_GRAMS, UNIFORM_INGREDIENT_CONVERSION_GRAMS
+from Productfilter import (
+    IMPORTANT_TOKENS,
+    INGREDIENT_CONVERSIONS_GRAMS,
+    UNIFORM_INGREDIENT_CONVERSION_GRAMS,
+)
+
 # activate virtual eniorment: .\Scripts\Activate
 
 app = Flask(__name__)
@@ -19,15 +24,16 @@ CORS(app)
 CLIENT_ID = "nutricartbudgetingapp-bbc89mg5"
 CLIENT_SECRET = "l0o4WZOnlyNjK05u4dKJNaCBFda1g5FH-hz66Dmd"  # re-type manually
 
+
 def get_access_token():
     url = "https://api.kroger.com/v1/connect/oauth2/token"
-    data = {
-        "grant_type": "client_credentials",
-        "scope": "product.compact"
-    }
-    response = requests.post(url, data=data, auth=HTTPBasicAuth(CLIENT_ID, CLIENT_SECRET))
+    data = {"grant_type": "client_credentials", "scope": "product.compact"}
+    response = requests.post(
+        url, data=data, auth=HTTPBasicAuth(CLIENT_ID, CLIENT_SECRET)
+    )
     response.raise_for_status()
     return response.json()["access_token"]
+
 
 # === Step 2: Find nearest Kroger location by ZIP code ===
 def get_location_id(access_token, zip_code):
@@ -49,32 +55,36 @@ def get_location_id(access_token, zip_code):
     return location_id
 
 
-#fucntion to extract quantity as a float from string
+# fucntion to extract quantity as a float from string
 def extract_float_quantity(size):
     return
-    
+
+
 class IngredientCluster:
     def __init__(self, cluster_id, canonical_name, embedding, attributes):
         self.cluster_id = cluster_id
         self.canonical_name = canonical_name
         self.embedding = embedding
-        self.attributes = attributes   # 👈 NEW
+        self.attributes = attributes  # 👈 NEW
         self.aliases = set()
         self.kroger_cache = None
 
-clusters = {}            # cluster_id -> IngredientCluster
+
+clusters = {}  # cluster_id -> IngredientCluster
 ingredient_to_cluster = {}  # alias string -> cluster_id
 
 
-#sentance tarnsformer model initialiozation
-model = SentenceTransformer('all-MiniLM-L6-v2')
+# sentance tarnsformer model initialiozation
+model = SentenceTransformer("all-MiniLM-L6-v2")
 
-#function to turn ingredients into vectors
-#reshape emebedding since ANN expects 2d vectors
+
+# function to turn ingredients into vectors
+# reshape emebedding since ANN expects 2d vectors
 def embed_text(text: str) -> list[float]:
     return model.encode(text, convert_to_numpy=True)
-    
-#initilaizing ANN index
+
+
+# initilaizing ANN index
 DIM = model.get_sentence_embedding_dimension()  # embedding dimension
 MAX_CLUSTERS = 10_000
 
@@ -82,17 +92,19 @@ index = hnswlib.Index(space="cosine", dim=DIM)
 index.init_index(max_elements=MAX_CLUSTERS, ef_construction=200, M=16)
 index.set_ef(50)
 
-#normalization Algorithm
-#SIMILARITY_THRESHOLD = 0.85
-SIMILARITY_THRESHOLD = .75
-#important add extra logic in normalization function to make sure that cooked versios of raw ingredients to not get put in the same cluster
-#will probally need a generate cannonical namde function
+# normalization Algorithm
+# SIMILARITY_THRESHOLD = 0.85
+SIMILARITY_THRESHOLD = 0.75
+
+
+# important add extra logic in normalization function to make sure that cooked versios of raw ingredients to not get put in the same cluster
+# will probally need a generate cannonical namde function
 def extract_attributes(name: str):
     name_lower = name.lower()
 
     attrs = {
-        "state": None,   # raw / cooked / canned
-        "fat": None      # nonfat / lowfat / full
+        "state": None,  # raw / cooked / canned
+        "fat": None,  # nonfat / lowfat / full
     }
 
     # STATE
@@ -100,33 +112,73 @@ def extract_attributes(name: str):
         attrs["state"] = "raw"
     if any(x in name_lower for x in ["canned", "in water", "in oil"]):
         attrs["state"] = "canned"
-    elif any(x in name_lower for x in ["cooked", "grilled", "baked", "roasted","grilled",
-        "baked",
-        "roasted",
-        "broiled",
-        "smoked",
-        "fried",
-        "deep fried",
-        "air fried",
-        "sauteed",
-        "seared",
-        "braised",
-        "steamed",
-        "poached"]):
+    elif any(
+        x in name_lower
+        for x in [
+            "cooked",
+            "grilled",
+            "baked",
+            "roasted",
+            "grilled",
+            "baked",
+            "roasted",
+            "broiled",
+            "smoked",
+            "fried",
+            "deep fried",
+            "air fried",
+            "sauteed",
+            "seared",
+            "braised",
+            "steamed",
+            "poached",
+        ]
+    ):
         attrs["state"] = "cooked"
 
     # FAT
-    if any(x in name_lower for x in ["nonfat", "fat free", "low fat", "low-fat", "lowfat","reduced fat", "reduced-fat", "skim", "lean"]):
+    if any(
+        x in name_lower
+        for x in [
+            "nonfat",
+            "fat free",
+            "low fat",
+            "low-fat",
+            "lowfat",
+            "reduced fat",
+            "reduced-fat",
+            "skim",
+            "lean",
+        ]
+    ):
         attrs["fat"] = "lowfat"
-    elif any(x in name_lower for x in ["whole", "full fat", "fullfat", "full-fat", "full-milk", "whole milk greek", "whole milk"]):
+    elif any(
+        x in name_lower
+        for x in [
+            "whole",
+            "full fat",
+            "fullfat",
+            "full-fat",
+            "full-milk",
+            "whole milk greek",
+            "whole milk",
+        ]
+    ):
         attrs["fat"] = "fullfat"
 
     return attrs
 
+
 # function for getting base name of ongredients removes descripters reffering to foods cooked state and fat contenet/ processing
 def get_base_name(name: str):
     remove_words = [
-        "cooked", "grilled", "baked", "roasted","grilled","raw", "uncooked",
+        "cooked",
+        "grilled",
+        "baked",
+        "roasted",
+        "grilled",
+        "raw",
+        "uncooked",
         "baked",
         "roasted",
         "broiled",
@@ -139,22 +191,22 @@ def get_base_name(name: str):
         "braised",
         "steamed",
         "poached",
-        "nonfat", 
-        "fat free", 
-        "low fat", 
-        "low-fat", 
+        "nonfat",
+        "fat free",
+        "low fat",
+        "low-fat",
         "lowfat",
-        "reduced fat", 
-        "reduced-fat", 
-        "skim", 
+        "reduced fat",
+        "reduced-fat",
+        "skim",
         "lean",
-        "whole", 
-        "full fat", 
-        "fullfat", 
-        "full-fat", 
-        "full-milk", 
-        "whole milk greek", 
-        "whole milk"
+        "whole",
+        "full fat",
+        "fullfat",
+        "full-fat",
+        "full-milk",
+        "whole milk greek",
+        "whole milk",
     ]
 
     tokens = re.split(r"[,\s]+", name.lower())
@@ -175,10 +227,7 @@ def normalize_ingredient(ingredient_name: str):
     vec = np.array(embedding, dtype=np.float32)
 
     # 4. Filter candidate clusters by attributes
-    candidate_ids = [
-        cid for cid, c in clusters.items()
-        if c.attributes == attrs
-    ]
+    candidate_ids = [cid for cid, c in clusters.items() if c.attributes == attrs]
 
     # 5. ANN search ONLY on candidates
     if candidate_ids:
@@ -219,7 +268,8 @@ def normalize_ingredient(ingredient_name: str):
     aliases = list(cluster.aliases)
     return (canonical_name, aliases[0])
 
-#takes amount of ingredient for recipie(ing_size) and the kroger product and calculates how much of the product you need to buy and return cost 
+
+# takes amount of ingredient for recipie(ing_size) and the kroger product and calculates how much of the product you need to buy and return cost
 # def pice_ingredient(ing_size, product):
 #     return
 
@@ -232,18 +282,22 @@ def normalize_ingredient(ingredient_name: str):
 #         return sorted_products[0]
 #     return products[0]
 
+
 # =========================================================
 # Calculates actual purchase cost for an ingredient
 # =========================================================
+# TODO 8/16/26 price ingredient neees to handle
+# products/ingredients with unit = "whole"
+# TODO price ingredient needs to handle unit being N/A or unresolved
 def price_ingredient(required_grams, product):
 
     # ----------------------------
     # Missing data handling
     # ----------------------------
     if (
-        product.get("price") == "N/A" or
-        product.get("size") == "N/A" or
-        product.get("size_unit") != "g"
+        product.get("price") == "N/A"
+        or product.get("size") == "N/A"
+        or (product.get("size_unit") != "g" and product.get("size_unit") != "whole")
     ):
 
         return {
@@ -273,15 +327,11 @@ def price_ingredient(required_grams, product):
 
     cost_per_gram = package_price / package_size_grams
 
-    packages_needed = math.ceil(
-        required_grams / package_size_grams
-    )
+    packages_needed = math.ceil(required_grams / package_size_grams)
 
     total_cost = packages_needed * package_price
 
-    leftover_grams = (
-        packages_needed * package_size_grams
-    ) - required_grams
+    leftover_grams = (packages_needed * package_size_grams) - required_grams
 
     return {
         "product": product,
@@ -295,6 +345,8 @@ def price_ingredient(required_grams, product):
 # =========================================================
 # Chooses best Kroger product for ingredient
 # =========================================================
+# TODO implament test case hwere user enters whole ingredient but all
+# the products returned which DO match the search term are sold by unit as aopposed to whole
 def get_best_product_match(products, required_quantity):
 
     if not products:
@@ -304,10 +356,7 @@ def get_best_product_match(products, required_quantity):
 
     for product in products:
 
-        pricing_data = price_ingredient(
-            required_quantity,
-            product
-        )
+        pricing_data = price_ingredient(required_quantity, product)
 
         # Skip invalid products
         if pricing_data["total_cost"] == float("inf"):
@@ -324,17 +373,11 @@ def get_best_product_match(products, required_quantity):
         # while mostly optimizing for actual total cost
         # =================================================
 
-        adjusted_score = (
-            pricing_data["total_cost"]
-            -
-            (match_score * 0.25)
-        )
+        adjusted_score = pricing_data["total_cost"] - (match_score * 0.25)
 
-        scored_products.append({
-            "product": product,
-            "pricing": pricing_data,
-            "final_score": adjusted_score
-        })
+        scored_products.append(
+            {"product": product, "pricing": pricing_data, "final_score": adjusted_score}
+        )
 
     if not scored_products:
         return None
@@ -343,9 +386,7 @@ def get_best_product_match(products, required_quantity):
     # Sort best -> worst
     # =====================================================
 
-    scored_products.sort(
-        key=lambda x: x["final_score"]
-    )
+    scored_products.sort(key=lambda x: x["final_score"])
 
     best = scored_products[0]
 
@@ -377,6 +418,7 @@ def get_best_product_match(products, required_quantity):
     print("=================================\n")
 
     return best
+
 
 # =========================================================
 # MEAL PLAN OPTIMIZATION FUNCTIONS
@@ -462,10 +504,7 @@ def calculate_recipe_individual_cost(recipe):
 
     for ingredient_name, quantity in ingredients.items():
 
-        product = get_kroger_product(
-            ingredient_name,
-            quantity
-        )
+        product = get_kroger_product(ingredient_name, quantity)
 
         if product is None:
             return float("inf")
@@ -504,28 +543,16 @@ def calculate_aggregated_cost(aggregated_ingredients):
 
     for ingredient_name, quantity in aggregated_ingredients.items():
 
-        product = get_kroger_product(
-            ingredient_name,
-            quantity
-        )
+        product = get_kroger_product(ingredient_name, quantity)
 
         if product is None:
-            return {
-                "total_cost": float("inf"),
-                "ingredients": priced_ingredients
-            }
+            return {"total_cost": float("inf"), "ingredients": priced_ingredients}
 
         if not isinstance(product, dict):
-            return {
-                "total_cost": float("inf"),
-                "ingredients": priced_ingredients
-            }
+            return {"total_cost": float("inf"), "ingredients": priced_ingredients}
 
         if "pricing" not in product:
-            return {
-                "total_cost": float("inf"),
-                "ingredients": priced_ingredients
-            }
+            return {"total_cost": float("inf"), "ingredients": priced_ingredients}
 
         pricing = product["pricing"]
 
@@ -536,19 +563,13 @@ def calculate_aggregated_cost(aggregated_ingredients):
             "product": product["product"],
             "packages_needed": pricing["packages_needed"],
             "cost": pricing["total_cost"],
-            "leftover_grams": pricing["leftover_grams"]
+            "leftover_grams": pricing["leftover_grams"],
         }
 
-    return {
-        "total_cost": round(total_cost, 2),
-        "ingredients": priced_ingredients
-    }
+    return {"total_cost": round(total_cost, 2), "ingredients": priced_ingredients}
 
 
-def calculate_incremental_cost(
-    current_ingredients,
-    candidate_recipe
-):
+def calculate_incremental_cost(current_ingredients, candidate_recipe):
     # """
     # Determines how much additional money is required to add
     # candidate_recipe to the current grocery plan.
@@ -570,9 +591,7 @@ def calculate_incremental_cost(
     # """
 
     # Cost of current grocery cart
-    current_result = calculate_aggregated_cost(
-        current_ingredients
-    )
+    current_result = calculate_aggregated_cost(current_ingredients)
 
     if current_result["total_cost"] == float("inf"):
         return None
@@ -580,9 +599,7 @@ def calculate_incremental_cost(
     current_cost = current_result["total_cost"]
 
     # Get candidate's ingredients
-    candidate_ingredients = get_recipe_ingredient_dict(
-        candidate_recipe
-    )
+    candidate_ingredients = get_recipe_ingredient_dict(candidate_recipe)
 
     # Create copy so current cart isn't modified
     new_ingredients = defaultdict(float)
@@ -595,9 +612,7 @@ def calculate_incremental_cost(
         new_ingredients[ingredient_name] += quantity
 
     # Calculate new grocery cost
-    new_result = calculate_aggregated_cost(
-        dict(new_ingredients)
-    )
+    new_result = calculate_aggregated_cost(dict(new_ingredients))
 
     if new_result["total_cost"] == float("inf"):
         return None
@@ -612,14 +627,11 @@ def calculate_incremental_cost(
         "new_cost": new_cost,
         "current_ingredients": dict(current_ingredients),
         "new_ingredients": dict(new_ingredients),
-        "new_pricing": new_result
+        "new_pricing": new_result,
     }
 
 
-def calculate_aggregation_savings(
-    candidate_recipe,
-    current_ingredients
-):
+def calculate_aggregation_savings(candidate_recipe, current_ingredients):
     # """
     # Measures how much cheaper a recipe becomes because of
     # ingredients already present in the grocery plan.
@@ -633,13 +645,10 @@ def calculate_aggregation_savings(
     #     savings ratio = 41.7%
     # """
 
-    individual_cost = calculate_recipe_individual_cost(
-        candidate_recipe
-    )
+    individual_cost = calculate_recipe_individual_cost(candidate_recipe)
 
     incremental_result = calculate_incremental_cost(
-        current_ingredients,
-        candidate_recipe
+        current_ingredients, candidate_recipe
     )
 
     if incremental_result is None:
@@ -661,14 +670,11 @@ def calculate_aggregation_savings(
         "individual_cost": round(individual_cost, 2),
         "incremental_cost": round(incremental_cost, 2),
         "savings": round(savings, 2),
-        "savings_ratio": round(savings_ratio, 4)
+        "savings_ratio": round(savings_ratio, 4),
     }
 
 
-def calculate_recipe_overlap(
-    candidate_recipe,
-    current_ingredients
-):
+def calculate_recipe_overlap(candidate_recipe, current_ingredients):
     # """
     # Calculates what percentage of the candidate recipe's
     # required ingredient quantity is already represented in
@@ -693,16 +699,15 @@ def calculate_recipe_overlap(
     #         2 / 3 ingredients
     # """
 
-    candidate_ingredients = get_recipe_ingredient_dict(
-        candidate_recipe
-    )
+    candidate_ingredients = get_recipe_ingredient_dict(candidate_recipe)
 
     if not candidate_ingredients:
         return 0.0
 
-    total_candidate_grams = sum(
-        candidate_ingredients.values()
-    )
+    total_candidate_grams = sum(candidate_ingredients.values())
+
+    if total_candidate_grams == 0:
+        return 0.0
 
     overlapping_grams = 0.0
 
@@ -710,29 +715,17 @@ def calculate_recipe_overlap(
 
         if ingredient_name in current_ingredients:
 
-            existing_quantity = current_ingredients[
-                ingredient_name
-            ]
+            existing_quantity = current_ingredients[ingredient_name]
 
             # Only count the amount that already exists
-            covered_quantity = min(
-                quantity,
-                existing_quantity
-            )
+            covered_quantity = min(quantity, existing_quantity)
 
             overlapping_grams += covered_quantity
-
-    if total_candidate_grams == 0:
-        return 0.0
 
     return overlapping_grams / total_candidate_grams
 
 
-def score_candidate_recipe(
-    candidate_recipe,
-    current_ingredients,
-    remaining_budget
-):
+def score_candidate_recipe(candidate_recipe, current_ingredients, remaining_budget):
     # """
     # Produces all useful metrics for a candidate recipe.
 
@@ -743,8 +736,7 @@ def score_candidate_recipe(
     # """
 
     incremental_result = calculate_incremental_cost(
-        current_ingredients,
-        candidate_recipe
+        current_ingredients, candidate_recipe
     )
 
     if incremental_result is None:
@@ -756,15 +748,9 @@ def score_candidate_recipe(
     if incremental_cost > remaining_budget:
         return None
 
-    overlap_score = calculate_recipe_overlap(
-        candidate_recipe,
-        current_ingredients
-    )
+    overlap_score = calculate_recipe_overlap(candidate_recipe, current_ingredients)
 
-    savings_data = calculate_aggregation_savings(
-        candidate_recipe,
-        current_ingredients
-    )
+    savings_data = calculate_aggregation_savings(candidate_recipe, current_ingredients)
 
     if savings_data is None:
         return None
@@ -779,11 +765,7 @@ def score_candidate_recipe(
     # Savings and overlap are used as secondary signals.
     # -----------------------------------------------------
 
-    score = (
-        incremental_cost
-        - (savings_ratio * 2.0)
-        - (overlap_score * 1.0)
-    )
+    score = incremental_cost - (savings_ratio * 2.0) - (overlap_score * 1.0)
 
     return {
         "recipe": candidate_recipe,
@@ -792,15 +774,12 @@ def score_candidate_recipe(
         "overlap_score": overlap_score,
         "aggregation_savings": savings_data["savings"],
         "aggregation_savings_ratio": savings_ratio,
-        "pricing": incremental_result
+        "pricing": incremental_result,
     }
 
 
 def find_best_recipe_to_add(
-    recipes,
-    selected_recipe_indexes,
-    current_ingredients,
-    remaining_budget
+    recipes, selected_recipe_indexes, current_ingredients, remaining_budget
 ):
     # """
     # Evaluates every recipe that hasn't already been selected
@@ -814,11 +793,7 @@ def find_best_recipe_to_add(
         if index in selected_recipe_indexes:
             continue
 
-        result = score_candidate_recipe(
-            recipe,
-            current_ingredients,
-            remaining_budget
-        )
+        result = score_candidate_recipe(recipe, current_ingredients, remaining_budget)
 
         if result is not None:
             result["recipe_index"] = index
@@ -828,17 +803,15 @@ def find_best_recipe_to_add(
         return None
 
     # Lowest score is best
-    candidates.sort(
-        key=lambda x: x["score"]
-    )
+    candidates.sort(key=lambda x: x["score"])
 
     return candidates[0]
 
 
-def optimize_meal_plan_for_budget(
-    recipes,
-    budget
-):
+# TODO get rid of rendendant overlap checks
+# all that mattters is which recepi as incrmenatl cost
+# onky needs overlap to decide wht the 1s slected recipe is
+def optimize_meal_plan_for_budget(recipes, budget):
     # """
     # Main meal-plan optimization pipeline.
 
@@ -864,10 +837,7 @@ def optimize_meal_plan_for_budget(
             break
 
         best_candidate = find_best_recipe_to_add(
-            recipes,
-            selected_recipe_indexes,
-            current_ingredients,
-            remaining_budget
+            recipes, selected_recipe_indexes, current_ingredients, remaining_budget
         )
 
         if best_candidate is None:
@@ -887,17 +857,13 @@ def optimize_meal_plan_for_budget(
         # Update aggregated ingredients
         # ---------------------------------------------
 
-        current_ingredients = aggregate_recipe_ingredients(
-            selected_recipes
-        )
+        current_ingredients = aggregate_recipe_ingredients(selected_recipes)
 
         # ---------------------------------------------
         # Recalculate actual grocery cost
         # ---------------------------------------------
 
-        pricing_result = calculate_aggregated_cost(
-            current_ingredients
-        )
+        pricing_result = calculate_aggregated_cost(current_ingredients)
 
         total_cost = pricing_result["total_cost"]
 
@@ -905,65 +871,46 @@ def optimize_meal_plan_for_budget(
         print("ADDED RECIPE")
         print("==========================================")
 
-        print(
-            f"Recipe: {recipe.get('name', 'Unknown')}"
-        )
+        print(f"Recipe: {recipe.get('name', 'Unknown')}")
 
-        print(
-            f"Incremental cost: "
-            f"${best_candidate['incremental_cost']:.2f}"
-        )
+        print(f"Incremental cost: " f"${best_candidate['incremental_cost']:.2f}")
 
-        print(
-            f"Aggregation savings: "
-            f"${best_candidate['aggregation_savings']:.2f}"
-        )
+        print(f"Aggregation savings: " f"${best_candidate['aggregation_savings']:.2f}")
 
-        print(
-            f"Overlap score: "
-            f"{best_candidate['overlap_score']:.2%}"
-        )
+        print(f"Overlap score: " f"{best_candidate['overlap_score']:.2%}")
 
-        print(
-            f"Meal plan total: "
-            f"${total_cost:.2f}"
-        )
+        print(f"Meal plan total: " f"${total_cost:.2f}")
 
-        print(
-            f"Remaining budget: "
-            f"${budget - total_cost:.2f}"
-        )
+        print(f"Remaining budget: " f"${budget - total_cost:.2f}")
 
     return {
         "recipes": selected_recipes,
         "recipe_indexes": selected_recipe_indexes,
         "ingredients": current_ingredients,
-        "pricing": calculate_aggregated_cost(
-            current_ingredients
-        ),
+        "pricing": calculate_aggregated_cost(current_ingredients),
         "total_cost": total_cost,
-        "remaining_budget": round(
-            budget - total_cost,
-            2
-        )
+        "remaining_budget": round(budget - total_cost, 2),
     }
 
 
-#for kroger products and for recipe ingredients    
+# for kroger products and for recipe ingredients
 def convert_product_quantity_to_grams(prod_dict):
-    #should passin kroger products and ing so yo cna decide wht best conversion to grams is
-    #also have conversions for common ingredients and their common unit for better conversions(like flour)
-    #figure out where nad how to put conversion fucntion
+    # should passin kroger products and ing so yo cna decide wht best conversion to grams is
+    # also have conversions for common ingredients and their common unit for better conversions(like flour)
+    # figure out where nad how to put conversion fucntion
 
     quantity = "N/A"
     conversion_done = False
     if (
-        prod_dict.get("size") == "N/A" or
-        prod_dict.get("size_unit") == "N/A" or
-        prod_dict.get("name") == "N/A"
+        prod_dict.get("size") == "N/A"
+        or prod_dict.get("size_unit") == "N/A"
+        or prod_dict.get("name") == "N/A"
     ):
         return None
-    if prod_dict["size_unit"].lower().strip() == "ct" or prod_dict["size_unit"].lower().strip() == "each":
+    if (
+        prod_dict["size_unit"].lower().strip() == "ct"
+        or prod_dict["size_unit"].lower().strip() == "each"
+    ):
         quantity = prod_dict["size"]
         prod_dict["size_unit"] = "whole"
         return prod_dict
@@ -974,86 +921,91 @@ def convert_product_quantity_to_grams(prod_dict):
                 if prod_dict["size_unit"] in INGREDIENT_CONVERSIONS_GRAMS[ing]:
 
                     quantity = (
-                        prod_dict["size"] *
-                        INGREDIENT_CONVERSIONS_GRAMS[ing][prod_dict["size_unit"]]
+                        prod_dict["size"]
+                        * INGREDIENT_CONVERSIONS_GRAMS[ing][prod_dict["size_unit"]]
                     )
 
                     conversion_done = True
                     break
         if not conversion_done:
-            if prod_dict["size_unit"].lower() in UNIFORM_INGREDIENT_CONVERSION_GRAMS.keys():
-                quantity = prod_dict["size"] * UNIFORM_INGREDIENT_CONVERSION_GRAMS[prod_dict["size_unit"].lower()]
-            
+            if (
+                prod_dict["size_unit"].lower()
+                in UNIFORM_INGREDIENT_CONVERSION_GRAMS.keys()
+            ):
+                quantity = (
+                    prod_dict["size"]
+                    * UNIFORM_INGREDIENT_CONVERSION_GRAMS[
+                        prod_dict["size_unit"].lower()
+                    ]
+                )
+
     prod_dict["size"] = quantity
     prod_dict["size_unit"] = "g"
     return None
-
-
-#conersion function for Ingredients
-#TODO fix food_dict shcema to be uniform for the conversion functions
-#   foof_dict = {
-#       "qanatity":amount of food (Number)
-#       "unit": unit of quantity (Number)
-#       "name": name of ingredient(String)
-#   }
-
-# this dict is for items that dont have varying conversions based on their density and 
-# werent found in the above conversions dictionary it just has conversions for units to grams 
-# not based on the ingredient itself   
-
-
-#ingredient conversion dict used for nin wight based measurmenst in iorder to take
-#varying ingredient densities into account for the most accurate unit conversiosn
 
 
 def convert_ingredient_quantity_to_grams(food_dict):
     quantity = "N/A"
     conversion_done = False
     if (
-        food_dict.get("quantity") == "N/A" or
-        food_dict.get("unit") == "N/A" or
-        food_dict.get("name") == "N/A"
+        food_dict.get("quantity") == "N/A"
+        or food_dict.get("unit") == "N/A"
+        or food_dict.get("name") == "N/A"
     ):
         return None
-    
-    if food_dict["unit"].lower().strip() != "g" and food_dict["unit"].lower().strip() != "whole":
+
+    if (
+        food_dict["unit"].lower().strip() != "g"
+        and food_dict["unit"].lower().strip() != "whole"
+    ):
         for ing in INGREDIENT_CONVERSIONS_GRAMS.keys():
             if ing in food_dict["name"].lower().strip():
 
-                if food_dict["unit"].lower().strip() in INGREDIENT_CONVERSIONS_GRAMS[ing]:
+                if (
+                    food_dict["unit"].lower().strip()
+                    in INGREDIENT_CONVERSIONS_GRAMS[ing]
+                ):
 
                     quantity = (
-                        food_dict["quantity"] *
-                        INGREDIENT_CONVERSIONS_GRAMS[ing][food_dict["unit"]]
+                        food_dict["quantity"]
+                        * INGREDIENT_CONVERSIONS_GRAMS[ing][food_dict["unit"]]
                     )
-                    
+
                     conversion_done = True
                     break
-            elif  food_dict["name"].lower().strip() in ing:
+            elif food_dict["name"].lower().strip() in ing:
 
-                if food_dict["unit"].lower().strip() in INGREDIENT_CONVERSIONS_GRAMS[ing]:
+                if (
+                    food_dict["unit"].lower().strip()
+                    in INGREDIENT_CONVERSIONS_GRAMS[ing]
+                ):
 
                     quantity = (
-                        food_dict["quantity"] *
-                        INGREDIENT_CONVERSIONS_GRAMS[ing][food_dict["unit"]]
+                        food_dict["quantity"]
+                        * INGREDIENT_CONVERSIONS_GRAMS[ing][food_dict["unit"]]
                     )
-                    
+
                     conversion_done = True
                     break
         if not conversion_done:
             if food_dict["unit"].lower() in UNIFORM_INGREDIENT_CONVERSION_GRAMS.keys():
-                quantity = food_dict["quantity"] * UNIFORM_INGREDIENT_CONVERSION_GRAMS[food_dict["unit"].lower()]
+                quantity = (
+                    food_dict["quantity"]
+                    * UNIFORM_INGREDIENT_CONVERSION_GRAMS[food_dict["unit"].lower()]
+                )
     food_dict["quantity"] = quantity
     food_dict["unit"] = "g"
     return None
 
-#possible asyncronization convert each ingredient to grmas in parralell
+
+# possible asyncronization convert each ingredient to grmas in parralell
 def convert_mealplan_ingredients_to_grams(mealplan):
     for meal in mealplan:
         for ingredient in meal:
             if ingredient["unit"] != "whole":
                 convert_ingredient_quantity_to_grams(ingredient)
     return None
+
 
 def normalize_mealplan_ingredients(mealplan):
     for meal in mealplan:
@@ -1063,15 +1015,27 @@ def normalize_mealplan_ingredients(mealplan):
             ingredient["normalized_name"] = norm_name
     return None
 
+
 # will use string similarity to get rid of results from kroger api that arent actually the searched item. api return comletly deifferent items some times
 STOPWORDS = {
-    "fresh", "natural", "original", "farm",
-    "brand", "family", "pack", "value",
-    "large", "small", "medium", "classic",
-    "premium", "kroger"
+    "fresh",
+    "natural",
+    "original",
+    "farm",
+    "brand",
+    "family",
+    "pack",
+    "value",
+    "large",
+    "small",
+    "medium",
+    "classic",
+    "premium",
+    "kroger",
 }
 
-#Productfilter.IMPORTANT_TOKENS
+# Productfilter.IMPORTANT_TOKENS
+
 
 def tokenize(text):
     text = text.lower()
@@ -1080,11 +1044,10 @@ def tokenize(text):
 
     tokens = text.split()
 
-    return [
-        t for t in tokens
-        if t not in STOPWORDS
-    ]
-#what percentage of query is shared with te product name
+    return [t for t in tokens if t not in STOPWORDS]
+
+
+# what percentage of query is shared with te product name
 def token_overlap_score(query_tokens, product_tokens):
 
     query_set = set(query_tokens)
@@ -1100,16 +1063,14 @@ def token_overlap_score(query_tokens, product_tokens):
 
 def required_token_match(query_tokens, product_tokens):
 
-    important_query_tokens = [
-        t for t in query_tokens
-        if t in IMPORTANT_TOKENS
-    ]
+    important_query_tokens = [t for t in query_tokens if t in IMPORTANT_TOKENS]
 
     for token in important_query_tokens:
         if token not in product_tokens:
             return False
 
     return True
+
 
 BANNED_TOKENS = {
     "dog",
@@ -1119,8 +1080,9 @@ BANNED_TOKENS = {
     "detergent",
     "candle",
     "shampoo",
-    "conditioner"
+    "conditioner",
 }
+
 
 def contains_banned_tokens(tokens):
 
@@ -1129,15 +1091,14 @@ def contains_banned_tokens(tokens):
             return True
 
     return False
-# added more results from kroger api so this function 
+
+
+# added more results from kroger api so this function
 # filters out results that are completly not what The
 # The query was searching for. results must have certain
-# words that alig with what the query is Ex: chicken has to be 
+# words that alig with what the query is Ex: chicken has to be
 # included in results for chicken breast
-def filter_out_wrong_matches_from_krogerapi(
-    ingredient_name,
-    products
-):
+def filter_out_wrong_matches_from_krogerapi(ingredient_name, products):
 
     filtered_products = []
 
@@ -1160,47 +1121,35 @@ def filter_out_wrong_matches_from_krogerapi(
         # 2. REQUIRED TOKEN FILTER
         # ---------------------------------
 
-        if not required_token_match(
-            query_tokens,
-            product_tokens
-        ):
+        if not required_token_match(query_tokens, product_tokens):
             continue
 
         # ---------------------------------
         # 3. TOKEN OVERLAP SCORE
         # ---------------------------------
 
-        overlap_score = token_overlap_score(
-            query_tokens,
-            product_tokens
-        )
+        overlap_score = token_overlap_score(query_tokens, product_tokens)
 
         # ---------------------------------
         # 4. FUZZY SCORE
         # ---------------------------------
 
-        fuzzy_score = fuzz.token_set_ratio(
-            ingredient_name.lower(),
-            product_name.lower()
-        ) / 100
+        fuzzy_score = (
+            fuzz.token_set_ratio(ingredient_name.lower(), product_name.lower()) / 100
+        )
 
         # ---------------------------------
         # 5. COMBINED SCORE
         # ---------------------------------
 
-        final_score = (
-            overlap_score * 0.7 +
-            fuzzy_score * 0.3
-        )
+        final_score = overlap_score * 0.7 + fuzzy_score * 0.3
 
-        print(
-            f"""
+        print(f"""
             PRODUCT: {product_name}
             overlap={overlap_score}
             fuzzy={fuzzy_score}
             final={final_score}
-            """
-        )
+            """)
 
         # ---------------------------------
         # 6. THRESHOLD
@@ -1216,18 +1165,18 @@ def filter_out_wrong_matches_from_krogerapi(
     # SORT BEST TO WORST
     # ---------------------------------
 
-    filtered_products.sort(
-        key=lambda x: x["match_score"],
-        reverse=True
-    )
+    filtered_products.sort(key=lambda x: x["match_score"], reverse=True)
 
     return filtered_products
 
 
-
 def price_meal_plan():
-    return None 
-def get_kroger_product(normalized_name, quantity):
+    return None
+
+
+def get_kroger_product(ing, quantity):
+    normalized_name = ing["normalized_name"]
+    actual_name = ing["name"]
     cluster_id = ingredient_to_cluster[normalized_name]
     cluster = clusters[cluster_id]
 
@@ -1235,27 +1184,26 @@ def get_kroger_product(normalized_name, quantity):
         product = get_best_product_match(cluster.kroger_cache, quantity)
         return product
 
-   
     token = get_access_token()
-    #list of dictionaries of kroger api results for the search term
-    products = search_product(token, location_id, cluster.canonical_name)
+    # list of dictionaries of kroger api results for the search term
+    products = search_product(token, location_id, actual_name)
     cluster.kroger_cache = products
     product = get_best_product_match(products, quantity)
     return product
 
 
 def parse_quantity(qty_str):
-    """Convert a quantity string (int, decimal, fraction, or mixed number) to float."""
+    # """Convert a quantity string (int, decimal, fraction, or mixed number) to float."""
     qty_str = qty_str.strip()
 
     # Mixed number: "1 1/2"
-    mixed_match = re.match(r'^(\d+)\s+(\d+)/(\d+)$', qty_str)
+    mixed_match = re.match(r"^(\d+)\s+(\d+)/(\d+)$", qty_str)
     if mixed_match:
         whole, num, denom = map(int, mixed_match.groups())
         return whole + num / denom
 
     # Simple fraction: "1/2"
-    frac_match = re.match(r'^(\d+)/(\d+)$', qty_str)
+    frac_match = re.match(r"^(\d+)/(\d+)$", qty_str)
     if frac_match:
         num, denom = map(int, frac_match.groups())
         return num / denom
@@ -1266,20 +1214,17 @@ def parse_quantity(qty_str):
 
 # === Step 3: Search for a product and get its price ===
 # need to have aaway to deal with units and quantaties tata rent getting parsed formapi results example 1/2 gal of milke was not getting parsed
-def search_product(access_token, location_id, search_term, ingr):
+def search_product(access_token, location_id, search_term):
     url = "https://api.kroger.com/v1/products"
-    headers = {
-        "Authorization": f"Bearer {access_token}",
-        "Accept": "application/json"
-    }
+    headers = {"Authorization": f"Bearer {access_token}", "Accept": "application/json"}
     params = {
         "filter.term": search_term,
         "filter.locationId": location_id,
-        "filter.limit": 10  # limit to a few results
+        "filter.limit": 10,  # limit to a few results
     }
     response = requests.get(url, headers=headers, params=params)
     response.raise_for_status()
-    products_list =[]
+    products_list = []
     data = response.json().get("data", [])
     if not data:
         print("No products found for that term.")
@@ -1291,19 +1236,18 @@ def search_product(access_token, location_id, search_term, ingr):
         product_dict["name"] = description
         try:
             price = item["items"][0]["price"]["regular"]
-            
-             
+
             product_dict["price"] = float(price)
-            
+
         except KeyError:
             price = "N/A"
             product_dict["price"] = price
-        
+
         try:
             size = item["items"][0]["size"]
 
             # Quantity group now allows: "1", "1.5", "1/2", or "1 1/2"
-            pattern = r'^\s*(\d+\s+\d+/\d+|\d+/\d+|\d+(?:\.\d+)?)\s*([a-zA-Z ]+?)\s*$'
+            pattern = r"^\s*(\d+\s+\d+/\d+|\d+/\d+|\d+(?:\.\d+)?)\s*([a-zA-Z ]+?)\s*$"
             match = re.search(pattern, size)
 
             if match:
@@ -1313,38 +1257,46 @@ def search_product(access_token, location_id, search_term, ingr):
                 product_dict["size_unit"] = unit
             else:
                 product_dict["size"] = "N/A"
-                product_dict["size_unit"] = "N/A"  
+                product_dict["size_unit"] = "N/A"
         except KeyError:
             size = "N/A"
             product_dict["size"] = "N/A"
             product_dict["size_unit"] = "N/A"
-            
+
         try:
             soldBy = item["items"][0]["soldBy"]
             if soldBy == "UNIT" or soldBy == "unit":
                 product_dict["soldBy"] = 1
             elif soldBy == "EACH" or soldBy == "each":
                 product_dict["soldBy"] = 2
-            elif "lb" in soldBy or "oz" in soldBy or "g" in soldBy or soldBy == "WEIGHT" or soldBy == "weight":
+            elif (
+                "lb" in soldBy
+                or "oz" in soldBy
+                or "g" in soldBy
+                or soldBy == "WEIGHT"
+                or soldBy == "weight"
+            ):
                 product_dict["soldBy"] = 3
         except KeyError:
             soldBy = "N/A"
             product_dict["soldBy"] = soldBy
         print(f"product_dictionary: {product_dict}")
         convert_product_quantity_to_grams(product_dict)
-        products_list.append(product_dict)  
+        products_list.append(product_dict)
         print(f"- {description}: ${price} quantity: {size} sold by: {soldBy}")
-        print(f"{product_dict["name"]} is sold by {product_dict['soldBy']} quantatity is: {product_dict["size"]} of {product_dict["size_unit"]}")
-    filtered = filter_out_wrong_matches_from_krogerapi(
-    search_term,
-    products_list
-    )
+        print(
+            f"{product_dict["name"]} is sold by {product_dict['soldBy']} quantatity is: {product_dict["size"]} of {product_dict["size_unit"]}"
+        )
+    filtered = filter_out_wrong_matches_from_krogerapi(search_term, products_list)
     if len(filtered) > 5:
-        print (f"FILTERED PRODUCTS SNIPPED +++++++++++++++++++++++++++++++++++++++++\n{filtered[0:6]}")
+        print(
+            f"FILTERED PRODUCTS SNIPPED +++++++++++++++++++++++++++++++++++++++++\n{filtered[0:6]}"
+        )
         return filtered[0:6]
-    print (f"FILTERED PRODUCTS +++++++++++++++++++++++++++++++++++++++++\n{filtered}")
+    print(f"FILTERED PRODUCTS +++++++++++++++++++++++++++++++++++++++++\n{filtered}")
     return filtered[0:4]
-        
+
+
 # === Step 4: Run the program ===
 if __name__ == "__main__":
     zip_code = input("Enter your ZIP code: ").strip()
@@ -1352,7 +1304,7 @@ if __name__ == "__main__":
 
     token = get_access_token()
     location_id = get_location_id(token, zip_code)
-    # left off here test the functions invilved in the work flow of pricing a meal plan and see how the clustering works 
+    # left off here test the functions invilved in the work flow of pricing a meal plan and see how the clustering works
     # recipies = [    {
     #                     "name": "Healthy Chicken Salad",
     #                     "servings": 6,
@@ -1420,10 +1372,10 @@ if __name__ == "__main__":
     #         normalize_ingredient_dict[normalized_ing] = 20.0
     #     normalized_recipie_dict["ingredients"] = normalize_ingredient_dict
     #     print(normalized_recipie_dict["name"])
-    #     for ing in normalized_recipie_dict["ingredients"]: 
+    #     for ing in normalized_recipie_dict["ingredients"]:
     #         print(ing)
     #     normalized_recipies.append(normalized_recipie_dict)
-           
+
     print(f"\n💲 Product results for '{search_term}' near {zip_code}:\n")
     ingr = defaultdict(str)
     list = search_product(token, location_id, search_term, ingr)
